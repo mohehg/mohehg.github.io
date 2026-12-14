@@ -1,1 +1,203 @@
-hello world
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Green the World - School Project</title>
+  <style>
+    body {
+      margin: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+      background-color: #1e272e;
+      color: #ffffff;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    }
+    canvas {
+      border: 4px solid #ffffff;
+      border-radius: 8px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+    }
+    .controls {
+      margin-top: 15px;
+      text-align: center;
+      color: #d2dae2;
+    }
+  </style>
+</head>
+<body>
+
+  <canvas id="gameCanvas" width="600" height="450"></canvas>
+  <div class="controls">
+    Use <strong>Arrow Keys</strong> or <strong>WASD</strong> to move &nbsp;|&nbsp; Walk over dirt to plant grass!
+  </div>
+
+  <script>
+    const canvas = document.getElementById("gameCanvas");
+    const ctx = canvas.getContext("2d");
+
+    // Grid settings (12 columns x 9 rows of 50x50 tiles)
+    const TILE_SIZE = 50;
+    const COLS = canvas.width / TILE_SIZE;
+    const ROWS = canvas.height / TILE_SIZE;
+
+    // 0 = Polluted Dirt, 1 = Healthy Grass, 2 = Trash (takes extra step to clean)
+    let grid = [];
+    let greenCount = 0;
+    const totalTiles = COLS * ROWS;
+    let gameWon = false;
+
+    // Player object (starts at top-left tile)
+    const player = {
+      col: 0,
+      row: 0,
+      color: "#3498db"
+    };
+
+    // Initialize the polluted world
+    function initWorld() {
+      grid = [];
+      greenCount = 0;
+      gameWon = false;
+      player.col = 0;
+      player.row = 0;
+
+      for (let r = 0; r < ROWS; r++) {
+        let row = [];
+        for (let c = 0; c < COLS; c++) {
+          // 20% chance to spawn trash, otherwise polluted dirt
+          row.push(Math.random() < 0.2 ? 2 : 0);
+        }
+        grid.push(row);
+      }
+
+      // Start tile is immediately greened
+      grid[0][0] = 1;
+      greenCount = 1;
+    }
+
+    // Handle keyboard movement
+    window.addEventListener("keydown", (e) => {
+      if (gameWon && e.key === "r") {
+        initWorld();
+        return;
+      }
+      if (gameWon) return;
+
+      let nextCol = player.col;
+      let nextRow = player.row;
+
+      if (e.key === "ArrowUp" || e.key === "w") nextRow--;
+      if (e.key === "ArrowDown" || e.key === "s") nextRow++;
+      if (e.key === "ArrowLeft" || e.key === "a") nextCol--;
+      if (e.key === "ArrowRight" || e.key === "d") nextCol++;
+
+      // Keep player inside the map boundaries
+      if (nextCol >= 0 && nextCol < COLS && nextRow >= 0 && nextRow < ROWS) {
+        player.col = nextCol;
+        player.row = nextRow;
+        interactWithTile(player.row, player.col);
+      }
+    });
+
+    // Clean trash or plant grass when stepping on a tile
+    function interactWithTile(r, c) {
+      if (grid[r][c] === 2) {
+        // Clean trash -> turns into dirt
+        grid[r][c] = 0;
+      } else if (grid[r][c] === 0) {
+        // Plant grass -> turns into healthy green!
+        grid[r][c] = 1;
+        greenCount++;
+
+        // Check if 100% of the world is green
+        if (greenCount === totalTiles) {
+          gameWon = true;
+        }
+      }
+    }
+
+    // Draw the world, player, and UI
+    function draw() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      // 1. Draw Grid Tiles
+      for (let r = 0; r < ROWS; r++) {
+        for (let c = 0; c < COLS; c++) {
+          const x = c * TILE_SIZE;
+          const y = r * TILE_SIZE;
+          const tileType = grid[r][c];
+
+          if (tileType === 0) {
+            ctx.fillStyle = "#7f6044"; // Polluted brown dirt
+          } else if (tileType === 1) {
+            ctx.fillStyle = "#2ecc71"; // Healthy green grass
+          } else if (tileType === 2) {
+            ctx.fillStyle = "#576574"; // Trash pile
+          }
+
+          ctx.fillRect(x, y, TILE_SIZE, TILE_SIZE);
+          ctx.strokeStyle = "rgba(0,0,0,0.15)";
+          ctx.strokeRect(x, y, TILE_SIZE, TILE_SIZE);
+
+          // Draw a simple tree/flower detail on green tiles
+          if (tileType === 1) {
+            ctx.fillStyle = "#27ae60";
+            ctx.beginPath();
+            ctx.arc(x + 25, y + 25, 10, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          // Draw a trash icon detail
+          if (tileType === 2) {
+            ctx.fillStyle = "#ff6b6b";
+            ctx.fillRect(x + 15, y + 15, 20, 20);
+          }
+        }
+      }
+
+      // 2. Draw Player
+      const px = player.col * TILE_SIZE + TILE_SIZE / 2;
+      const py = player.row * TILE_SIZE + TILE_SIZE / 2;
+      ctx.fillStyle = player.color;
+      ctx.beginPath();
+      ctx.arc(px, py, 16, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "white";
+      ctx.lineWidth = 3;
+      ctx.stroke();
+
+      // 3. Draw Progress Bar / Score
+      const percentage = Math.floor((greenCount / totalTiles) * 100);
+      ctx.fillStyle = "rgba(0, 0, 0, 0.6)";
+      ctx.fillRect(10, 10, 210, 35);
+      ctx.fillStyle = "white";
+      ctx.font = "bold 18px sans-serif";
+      ctx.fillText(`World Restored: ${percentage}%`, 20, 33);
+
+      // 4. Draw Win Screen
+      if (gameWon) {
+        ctx.fillStyle = "rgba(0, 0, 0, 0.75)";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        ctx.fillStyle = "#2ecc71";
+        ctx.font = "bold 40px sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("WORLD RESTORED!", canvas.width / 2, canvas.height / 2 - 15);
+
+        ctx.fillStyle = "white";
+        ctx.font = "20px sans-serif";
+        ctx.fillText("Press 'R' to play again", canvas.width / 2, canvas.height / 2 + 25);
+        ctx.textAlign = "left"; // Reset alignment
+      }
+
+      requestAnimationFrame(draw);
+    }
+
+    // Start the game
+    initWorld();
+    draw();
+  </script>
+</body>
+</html>
