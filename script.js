@@ -9,6 +9,8 @@ let grid = [];
 let greenCount = 0;
 const totalTiles = COLS * ROWS;
 let gameWon = false;
+let gameStartTime = 0;
+let completionTime = 0;
 
 const player = {
   col: 0,
@@ -20,6 +22,8 @@ function initWorld() {
   grid = [];
   greenCount = 0;
   gameWon = false;
+  gameStartTime = performance.now();
+  completionTime = 0;
   player.col = 0;
   player.row = 0;
 
@@ -67,8 +71,17 @@ function interactWithTile(r, c) {
 
     if (greenCount === totalTiles) {
       gameWon = true;
+      completionTime = performance.now() - gameStartTime;
     }
   }
+}
+
+function formatTime(milliseconds) {
+  const centiseconds = Math.floor(milliseconds / 10);
+  const minutes = Math.floor(centiseconds / 6000);
+  const seconds = Math.floor((centiseconds % 6000) / 100);
+  const hundredths = centiseconds % 100;
+  return `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}.${String(hundredths).padStart(2, "0")}`;
 }
 
 function draw() {
@@ -119,10 +132,12 @@ function draw() {
 
   const percentage = Math.floor((greenCount / totalTiles) * 100);
   ctx.fillStyle = "rgba(0, 0, 0, 0.6)";
-  ctx.fillRect(10, 10, 210, 35);
+  ctx.fillRect(10, 10, 390, 35);
   ctx.fillStyle = "white";
   ctx.font = "bold 18px sans-serif";
   ctx.fillText(`World Restored: ${percentage}%`, 20, 33);
+  const elapsedTime = gameWon ? completionTime : performance.now() - gameStartTime;
+  ctx.fillText(`Time: ${formatTime(elapsedTime)}`, 245, 33);
 
   if (gameWon) {
     ctx.fillStyle = "rgba(0, 0, 0, 0.75)";
@@ -135,7 +150,8 @@ function draw() {
 
     ctx.fillStyle = "white";
     ctx.font = "20px sans-serif";
-    ctx.fillText("Press 'R' to play again", canvas.width / 2, canvas.height / 2 + 25);
+    ctx.fillText(`Your time: ${formatTime(completionTime)}`, canvas.width / 2, canvas.height / 2 + 20);
+    ctx.fillText("Press 'R' to play again", canvas.width / 2, canvas.height / 2 + 50);
     ctx.textAlign = "left";
   }
 
